@@ -10,6 +10,7 @@ services:
     volumes:
       - ./dataset:/app/dataset
       - ./chroma_db:/app/chroma_db
+      - ./data:/app/data
     deploy:
       resources:
         limits:
@@ -20,3 +21,4 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+

@@ -16,8 +16,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Копирование исходного кода проекта
 COPY . .
 
-# Создание папок для базы данных и датасета, если они отсутствуют
-RUN mkdir -p chroma_db dataset
+# Создание необходимых папок для данных, базы векторов и датасета
+RUN mkdir -p chroma_db dataset data
 
 # Запуск Telegram-бота
 CMD ["python", "bot.py"]
+

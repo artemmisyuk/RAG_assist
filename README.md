@@ -1,74 +1,71 @@
-# RAG-ассистент по документации (Telegram Bot)
+# Профессиональный RAG-ассистент по документации (Telegram Bot)
 
-Профессиональное RAG-приложение для ответов по внутренней документации (поддерживает форматы **PDF, DOCX, Excel**), оптимизированное для работы на сервере с ограниченными ресурсами (**2 GB RAM, 2 vCPU, 20 GB SSD**).
-
-## Архитектура
-- **Серверная часть**: Python, `aiogram 3.x` (Telegram бот).
-- **Поиск и индексация**: LangChain, гибридный поиск (`BM25` + Векторный поиск `Chroma`).
-- **Нейросети (вне сервера по API)**:
-  - Эмбеддинг документов: Google Gemini (`text-embedding-004`) — 0 нагрузки на RAM сервера.
-  - Генерация ответов: Google Gemini (`gemini-2.5-flash`).
-- **Нагрузка на RAM**: ~150–300 МБ (базовый Python + Chroma индекс), что идеально подходит для сервера 2 ГБ RAM.
+Высокопроизводительное RAG-приложение для ответов по внутренней документации (поддерживает форматы **PDF, DOCX, XLSX, XLS**), оптимизированное для работы на сервере с ограниченными ресурсами (**2 GB RAM, 2 vCPU, 20 GB SSD**).
 
 ---
 
-## Установка и запуск
+## 🏛️ Ключевые архитектурные особенности
 
-1. **Клонируйте репозиторий и активируйте виртуальное окружение**:
+1. **Минимальная нагрузка на сервер (0 локальной нагрузки на тяжелые нейросети)**:
+   - Эмбеддинги документов и генерация ответов работают через облачные API **Google Gemini** (`text-embedding-004` и `gemini-2.5-flash`).
+   - Итоговое потребление RAM сервером: **~150–300 МБ**, что идеально вписывается в лимиты сервера с 2 ГБ RAM.
+2. **Токеновый сплитинг (`tiktoken`)**:
+   - Документы разбиваются на чанки по токенам (`chunk_size=500`, `chunk_overlap=50`), обеспечивая идеальное соответствие лимитам контекста моделей.
+3. **Гибридный поиск (EnsembleRetriever)**:
+   - Комбинация **BM25** (поиск по точным ключевым словам) и семантического векторного поиска в **Chroma DB**.
+4. **Умная система памяти (Smart Memory Management)**:
+   - Хранение сессий в RAM с автоматической токеновой ротацией и суммаризацией при превышении лимита (`MAX_HISTORY_TOKENS`).
+   - Автоматический сброс в персистентную базу данных **SQLite** (`./data/chat_history.db`) по тайм-ауту неактивности (`INACTIVITY_TIMEOUT_MINUTES`).
+5. **Динамическое добавление документов и Admin Upload**:
+   - Документы можно положить в папку `./dataset/` (примонтированную как volume в Docker) либо **загрузить напрямую администратору в чат Telegram** — бот автоматически проиндексирует их на лету без перезапуска.
+6. **Безопасность (Whitelist)**:
+   - Доступ к боту ограничен по `ADMIN_TELEGRAM_ID`.
+7. **Цитирование источников**:
+   - В конце каждого ответа бот приводит список использованных файлов и номеров страниц.
+8. **Оценка качества (RAG Evaluation)**:
+   - Встроенный скрипт `evaluate_rag.py` (LLM-as-a-Judge) оценивает качество поиска и ответов по основным метрикам.
+
+---
+
+## ⚙️ Конфигурация (`.env`)
+
+Создайте файл `.env` в корне проекта (на основе `.env.example`):
+
+```env
+# Google Gemini API Key (для LLM и эмбеддингов)
+GOOGLE_API_KEY=your_google_gemini_api_key
+
+# Telegram Bot Token (получить у @BotFather)
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token
+
+# Telegram ID администратора (для доступа к боту и загрузки документов)
+ADMIN_TELEGRAM_ID=your_telegram_user_id
+
+# Настройки памяти и токенов
+MAX_HISTORY_TOKENS=3000
+INACTIVITY_TIMEOUT_MINUTES=30
+SUMMARY_TARGET_TOKENS=500
+```
+
+---
+
+## 🚀 Быстрый запуск через Docker (Рекомендуется)
+
+1. Клонируйте репозиторий и настройте `.env`.
+2. Поместите начальные документы в папку `./dataset/`.
+3. Запустите контейнер:
    ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt # или установите зависимости
-   ```
-
-2. **Настройте переменные окружения**:
-   Скопируйте `.env.example` в `.env` и заполните вашими ключами:
-   ```bash
-   cp .env.example .env
-   ```
-   Укажите:
-   - `GOOGLE_API_KEY` (ваш ключ от Google Gemini API)
-   - `TELEGRAM_BOT_TOKEN` (токен вашего Telegram-бота от @BotFather)
-
-3. **Добавьте документы**:
-   Поместите ваши файлы (`.pdf`, `.docx`, `.xlsx`, `.xls`) в папку `./dataset/`.
-
-4. **Запустите бота**:
-   ```bash
-   source .venv/bin/activate
-   python bot.py
+   docker-compose up --build -d
    ```
 
 ---
 
-## Деплой на production-сервер (Systemd)
+## 🧪 Оценка качества RAG (Evaluation)
 
-Чтобы бот работал в фоновом режиме и автоматически перезагружался при перезагрузке сервера:
+Для запуска проверки качества поиска и ответов (Context Relevance, Faithfulness, Answer Relevance):
 
-1. Создайте systemd-сервис:
-   ```bash
-   sudo nano /etc/systemd/system/rag_bot.service
-   ```
-2. Вставьте конфигурацию:
-   ```ini
-   [Unit]
-   Description=Telegram RAG Assistant Bot
-   After=network.target
+```bash
+source .venv/bin/activate
+python evaluate_rag.py
+```
 
-   [Service]
-   Type=simple
-   User=mart
-   WorkingDirectory=/home/mart/PycharmProjects/RAG_assist
-   ExecStart=/home/mart/PycharmProjects/RAG_assist/.venv/bin/python /home/mart/PycharmProjects/RAG_assist/bot.py
-   Restart=always
-   RestartSec=10
-
-   [Install]
-   WantedBy=multi-user.target
-   ```
-3. Запустите сервис:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable rag_bot
-   sudo systemctl start rag_bot
-   ```
