@@ -1,13 +1,12 @@
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from loader import documents
 
-# Согласно вашему плану: размер 400-512, перекрытие ~10-20%
-text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=1500,          # Примерно 500 символов
-    chunk_overlap=150,        # 10% от размера чанка
-    length_function=len,     # Измеряем в символах
-    separators=["\n\n", "\n", " ", ""] # Стандартный набор разделителей
+# Сплитинг по токенам (tiktoken) согласно требованию пользователя
+text_splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+    encoding_name="cl100k_base",  # Стандартный энкодинг для современных моделей (OpenAI/Gemini совместимый)
+    chunk_size=500,               # Размер чанка в токенах (~500 токенов)
+    chunk_overlap=50              # Перекрытие чанков в токенах
 )
 
 chunks = text_splitter.split_documents(documents)
-print(f"Создано чанков: {len(chunks)}")
+print(f"Создано чанков (по токенам): {len(chunks)}")

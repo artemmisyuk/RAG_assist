@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  rag-bot:
+    build: .
+    container_name: rag_telegram_bot
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - ./dataset:/app/dataset
+      - ./chroma_db:/app/chroma_db
+    deploy:
+      resources:
+        limits:
+          memory: 1500M
+          cpus: '1.8'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
