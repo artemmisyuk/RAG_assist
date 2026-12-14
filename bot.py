@@ -8,8 +8,9 @@ from retrieve_generate import answer_question
 from loader import load_documents
 from spliter import chunks
 from embed_store import vectorstore, embeddings
+import socket
 from langchain_community.retrievers import BM25Retriever
-from langchain.retrievers import EnsembleRetriever
+from langchain_classic.retrievers import EnsembleRetriever
 import retrieve_generate
 from memory import RAM_SESSIONS
 
@@ -18,7 +19,11 @@ logging.basicConfig(level=logging.INFO)
 if not TELEGRAM_BOT_TOKEN:
     print("Внимание: TELEGRAM_BOT_TOKEN не задан в переменных окружения (.env)")
 
-bot = Bot(token=TELEGRAM_BOT_TOKEN) if TELEGRAM_BOT_TOKEN else None
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiohttp import TCPConnector
+
+session = AiohttpSession(connector=TCPConnector(family=socket.AF_INET))
+bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session) if TELEGRAM_BOT_TOKEN else None
 dp = Dispatcher()
 
 

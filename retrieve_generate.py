@@ -4,7 +4,10 @@ from embed_store import vectorstore
 from langchain_google_genai import ChatGoogleGenerativeAI
 from spliter import chunks
 from langchain_community.retrievers import BM25Retriever
-from langchain.retrievers import EnsembleRetriever
+try:
+    from langchain_classic.retrievers import EnsembleRetriever
+except ImportError:
+    from langchain_classic.retrievers import EnsembleRetriever
 from memory import add_message_to_memory, get_memory_context
 
 # 1. Настраиваем LLM
