@@ -169,3 +169,5 @@ wrapt==2.5.2
 xxhash==4.1.0
 yarl==1.25.1
 zstandard==0.26.0
+tiktoken==0.7.0
+

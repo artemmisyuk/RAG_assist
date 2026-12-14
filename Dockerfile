@@ -2,15 +2,18 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Установка системных зависимостей для сборки и работы с документами
+# Установка системных зависимостей для сборки, работы с документами и компиляции Rust (для tiktoken)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libffi-dev \
     curl \
+    cargo \
+    rustc \
     && rm -rf /var/lib/apt/lists/*
 
 # Копирование зависимостей
 COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Копирование исходного кода проекта
