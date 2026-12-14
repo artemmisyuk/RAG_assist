@@ -1,3 +1,8 @@
+
+def ensure_str(content) -> str:
+    if isinstance(content, list):
+        return "".join([item.get("text", str(item)) if isinstance(item, dict) else str(item) for item in content])
+    return str(content)
 import time
 import tiktoken
 from config import MAX_HISTORY_TOKENS, INACTIVITY_TIMEOUT_MINUTES, GOOGLE_API_KEY, LLM_MODEL
@@ -76,7 +81,7 @@ def add_message_to_memory(user_id: int, role: str, content: str):
     session["last_active"] = time.time()
 
     # Считаем токены всех сообщений в RAM
-    total_text = " ".join([m["content"] for m in session["messages"]]) + " " + session.get("summary", "")
+    total_text = " ".join([ensure_str(m["content"]) for m in session["messages"]]) + " " + session.get("summary", "")
     tokens = count_tokens(total_text)
 
     # Если превышен лимит токенов в RAM, запускаем суммаризацию

@@ -19,11 +19,7 @@ logging.basicConfig(level=logging.INFO)
 if not TELEGRAM_BOT_TOKEN:
     print("Внимание: TELEGRAM_BOT_TOKEN не задан в переменных окружения (.env)")
 
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiohttp import TCPConnector
-
-session = AiohttpSession(connector=TCPConnector(family=socket.AF_INET))
-bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session) if TELEGRAM_BOT_TOKEN else None
+bot = None
 dp = Dispatcher()
 
 
@@ -154,9 +150,18 @@ async def handle_message(message: types.Message):
 
 
 async def main():
-    if not bot:
+    global bot
+    if not TELEGRAM_BOT_TOKEN:
         print("Ошибка: Невозможно запустить бота без TELEGRAM_BOT_TOKEN.")
         return
+    from aiogram.client.session.aiohttp import AiohttpSession
+    import socket
+    class IPv4AiohttpSession(AiohttpSession):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._connector_init['family'] = socket.AF_INET
+    session = IPv4AiohttpSession()
+    bot = Bot(token=TELEGRAM_BOT_TOKEN, session=session)
     print("Бот запущен и готов к работе...")
     await dp.start_polling(bot)
 

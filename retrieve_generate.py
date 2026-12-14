@@ -74,6 +74,10 @@ def answer_question(user_id: int, question: str) -> str:
     try:
         response = llm.invoke(prompt)
         answer_text = response.content
+        if isinstance(answer_text, list):
+            answer_text = "".join([item.get("text", str(item)) if isinstance(item, dict) else str(item) for item in answer_text])
+        else:
+            answer_text = str(answer_text)
 
         # Добавляем источники в конец ответа, если они найдены
         if sources:
