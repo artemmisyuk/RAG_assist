@@ -144,9 +144,9 @@ async def handle_message(message: types.Message):
 
     if len(response_text) > 4000:
         for x in range(0, len(response_text), 4000):
-            await message.answer(response_text[x:x+4000])
+            await message.answer(response_text[x:x+4000], parse_mode="HTML")
     else:
-        await message.answer(response_text)
+        await message.answer(response_text, parse_mode="HTML")
 
 
 async def main():

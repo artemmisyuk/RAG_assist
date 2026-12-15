@@ -1,3 +1,38 @@
+
+import re
+
+def markdown_to_telegram_html(text: str) -> str:
+    """Полная конвертация Markdown разметки в Telegram HTML теги."""
+    if not text:
+        return ""
+        
+    # 1. Блоки кода ```code``` -> <pre>code</pre>
+    text = re.sub(r"```[a-zA-Z]*\n(.*?)\n```", r"<pre>\1</pre>", text, flags=re.DOTALL)
+    text = re.sub(r"```(.*?)```", r"<pre>\1</pre>", text, flags=re.DOTALL)
+
+    # 2. Заголовки # H1, ## H2, ### H3 и т.д. -> <b>Заголовок</b>
+    text = re.sub(r"^#{1,6}\s+(.*?)$", r"<b>\1</b>", text, flags=re.MULTILINE)
+
+    # 3. Цитаты > text -> <blockquote>text</blockquote>
+    text = re.sub(r"^>\s+(.*?)$", r"<blockquote>\1</blockquote>", text, flags=re.MULTILINE)
+
+    # 4. Жирный текст ** или __ -> <b>...</b>
+    text = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"__(.*?)__", r"<b>\1</b>", text)
+
+    # 5. Курсив * или _ -> <i>...</i>
+    text = re.sub(r"(?<!\w)\*(?!\s)(.*?)(?<!\s)\*(?!\w)", r"<i>\1</i>", text)
+    text = re.sub(r"(?<!\w)_(?!\s)(.*?)(?<!\s)_(?!\w)", r"<i>\1</i>", text)
+
+    # 6. Инлайн код `code` -> <code>code</code>
+    text = re.sub(r"`(.*?)`", r"<code>\1</code>", text)
+
+    # 7. Маркеры списков - или * в начале строки -> •
+    text = re.sub(r"^[\-\*]\s+", r"• ", text, flags=re.MULTILINE)
+
+    return text
+
+
 import os
 from config import GOOGLE_API_KEY, LLM_MODEL
 from embed_store import vectorstore
@@ -44,18 +79,41 @@ def answer_question(user_id: int, question: str) -> str:
     retrieved_docs = hybrid_retriever.invoke(question)
     
     doc_contexts = []
-    sources = set()
+    sources_dict = {}
 
     for doc in retrieved_docs:
         source_name = os.path.basename(doc.metadata.get("source", "Неизвестный файл"))
-        page = doc.metadata.get("page", doc.metadata.get("page_number", ""))
-        source_str = f"{source_name} (стр. {page})" if page else source_name
-        sources.add(source_str)
-        doc_contexts.append(f"[{source_str}]:\n{doc.page_content}")
+        page = doc.metadata.get("page", doc.metadata.get("page_number", None))
+        
+        if source_name not in sources_dict:
+            sources_dict[source_name] = set()
+            
+        if page is not None:
+            try:
+                page_num = int(page) + 1  # приведение к 1-based нумерации страниц
+                sources_dict[source_name].add(str(page_num))
+            except ValueError:
+                sources_dict[source_name].add(str(page))
+
+        doc_contexts.append(f"[{source_name}]:\n{doc.page_content}")
 
     context = "\n\n".join(doc_contexts)
 
-    prompt = f"""Ты - профессиональный корпоративный AI-ассистент по работе с документацией. 
+    formatted_sources = []
+    for src_name, pages in sources_dict.items():
+        if pages:
+            try:
+                sorted_pages = sorted(list(pages), key=int)
+            except ValueError:
+                sorted_pages = sorted(list(pages))
+            pages_str = ", ".join(sorted_pages)
+            formatted_sources.append(f"{src_name} (стр. {pages_str})")
+        else:
+            formatted_sources.append(src_name)
+
+    sources_str = ", ".join(formatted_sources)
+
+    prompt = f"""Ты - профессиональный корпоративный AI-ассистент в Telegram по работе с документацией. 
 Ответь на вопрос пользователя, используя историю диалога и предоставленный контекст из документов.
 
 {history_context}
@@ -80,14 +138,15 @@ def answer_question(user_id: int, question: str) -> str:
             answer_text = str(answer_text)
 
         # Добавляем источники в конец ответа, если они найдены
-        if sources:
-            sources_list = ", ".join(sources)
-            answer_text += f"\n\n📄 **Источники**: {sources_list}"
+        if sources_dict:
+            sources_list = sources_str
+            answer_text += f"\n\n📄 <b>Источники</b>: {sources_list}"
 
         # Сохраняем запрос и ответ в память
         add_message_to_memory(user_id, "user", question)
         add_message_to_memory(user_id, "assistant", answer_text)
 
+        answer_text = markdown_to_telegram_html(answer_text)
         return answer_text
     except Exception as e:
         return f"Произошла ошибка при обращении к LLM: {str(e)}"
